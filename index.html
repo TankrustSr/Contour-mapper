@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Variable Concentric Generator</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #050505;
+            color: #ccc;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #controls {
+            width: 380px;
+            background-color: #121212;
+            padding: 20px;
+            border-right: 1px solid #2a2a2a;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        h2 { margin: 0; font-size: 1.1rem; color: #fff; letter-spacing: 0.5px; }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label {
+            font-size: 0.8rem;
+            color: #aaa;
+            font-weight: 500;
+        }
+
+        select {
+            width: 100%;
+            background-color: #222;
+            color: #fff;
+            border: 1px solid #333;
+            padding: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        select:focus { outline: none; border-color: #3b82f6; }
+
+        input[type="range"] {
+            flex-grow: 1;
+            cursor: pointer;
+            accent-color: #3b82f6;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        input[type="number"] {
+            width: 65px;
+            background-color: #222;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-family: monospace;
+            text-align: right;
+        }
+        input[type="number"]:focus { outline: none; border-color: #3b82f6; }
+        
+        .file-upload {
+            border: 2px dashed #444;
+            padding: 25px;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 6px;
+            color: #888;
+            transition: all 0.2s;
+            background: #1a1a1a;
+        }
+        .file-upload:hover { background-color: #222; border-color: #666; color: #fff; }
+        input[type="file"] { display: none; }
+
+        #canvas-container {
+            flex-grow: 1;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        canvas {
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            max-width: 100%;
+            max-height: 100%;
+            border: 1px solid #333;
+        }
+
+        button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #2563eb; }
+
+        .status { font-size: 0.75rem; color: #666; text-align: center; margin-top: 10px; }
+        .divider { border-top: 1px solid #333; margin: 5px 0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <h2>Variable Ring Gen</h2>
+        
+        <label class="file-upload">
+            <span id="fileName">Click to Upload PNG</span>
+            <input type="file" id="fileInput" accept="image/png, image/jpeg">
+        </label>
+
+        <div class="divider"></div>
+
+        <div class="control-group">
+            <label>Generation Mode</label>
+            <select id="mode">
+                <option value="linear">Linear (Parallel)</option>
+                <option value="radial">Radial (Cylinder)</option>
+                <option value="concentric">Concentric (Rings)</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>Rotation (°)</label>
+            <div class="input-row">
+                <input type="range" id="angle" min="0" max="360" value="0">
+                <input type="number" id="num-angle" min="0" max="360" value="0">
+            </div>
+        </div>
+
+        <div class="control-group" id="group-spacingStart">
+            <label id="lbl-spacingStart">Start Spacing (Center)</label>
+            <div class="input-row">
+                <input type="range" id="spacingStart" min="5" max="100" value="15">
+                <input type="number" id="num-spacingStart" min="5" max="100" value="15">
+            </div>
+        </div>
+
+        <div class="control-group" id="group-rayCount">
+            <label id="lbl-rayCount">Ray Count (Mult of 4)</label>
+            <div class="input-row">
+                <input type="range" id="rayCount" min="12" max="500" step="4" value="120">
+                <input type="number" id="num-rayCount" min="12" max="500" step="4" value="120">
+            </div>
+        </div>
+
+        <div class="control-group" id="group-spacingEnd">
+            <label id="lbl-spacingEnd">End Spacing (Edge)</label>
+            <div class="input-row">
+                <input type="range" id="spacingEnd" min="5" max="100" value="15">
+                <input type="number" id="num-spacingEnd" min="5" max="100" value="15">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Safety Margin</label>
+            <div class="input-row">
+                <input type="range" id="margin" min="0" max="100" value="12">
+                <input type="number" id="num-margin" min="0" max="100" value="12">
+            </div>
+        </div>
+
+        <div class="control-group" id="group-softness">
+            <label>Corner Rounding</label>
+            <div class="input-row">
+                <input type="range" id="softness" min="0" max="100" value="40">
+                <input type="number" id="num-softness" min="0" max="100" value="40">
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="control-group">
+            <label>Repulsion Strength</label>
+            <div class="input-row">
+                <input type="range" id="strength" min="0" max="30" step="0.1" value="8.0">
+                <input type="number" id="num-strength" min="0" max="30" step="0.1" value="8.0">
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <label>Repulsion Decay</label>
+            <div class="input-row">
+                <input type="range" id="decay" min="20" max="300" value="60">
+                <input type="number" id="num-decay" min="20" max="300" value="60">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Collision Overscan</label>
+            <div class="input-row">
+                <input type="range" id="overscan" min="0" max="20" value="8">
+                <input type="number" id="num-overscan" min="0" max="20" value="8">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Line Smoothing</label>
+            <div class="input-row">
+                <input type="range" id="smoothPasses" min="0" max="50" value="20">
+                <input type="number" id="num-smoothPasses" min="0" max="50" value="20">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Line Thickness</label>
+            <div class="input-row">
+                <input type="range" id="thickness" min="0.5" max="10" step="0.1" value="1.5">
+                <input type="number" id="num-thickness" min="0.5" max="10" step="0.1" value="1.5">
+            </div>
+        </div>
+
+         <div class="control-group">
+            <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+                <input type="checkbox" id="showImage">
+                <label for="showImage" style="margin:0; cursor:pointer;">Show Original Image</label>
+            </div>
+        </div>
+
+        <button id="downloadBtn">Download SVG</button>
+        <div class="status" id="statusText">Ready</div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="mainCanvas"></canvas>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('statusText');
+        const modeSelect = document.getElementById('mode');
+        
+        const config = {
+            mode: 'linear',
+            angle: 0,
+            spacingStart: 15,
+            spacingEnd: 15,
+            rayCount: 48,
+            margin: 12,
+            softness: 40,
+            strength: 8.0,
+            decay: 60,
+            overscan: 8, 
+            smoothPasses: 20,
+            thickness: 1.5,
+            showImage: false
+        };
+
+        const params = [
+            { id: 'angle', type: 'float' },
+            { id: 'spacingStart', type: 'int' },
+            { id: 'spacingEnd', type: 'int' },
+            { id: 'rayCount', type: 'int' },
+            { id: 'margin', type: 'int' },
+            { id: 'softness', type: 'float' },
+            { id: 'strength', type: 'float' },
+            { id: 'decay', type: 'int' },
+            { id: 'overscan', type: 'int' },
+            { id: 'smoothPasses', type: 'int' },
+            { id: 'thickness', type: 'float' }
+        ];
+
+        let sourceImage = new Image();
+        let isLoaded = false;
+        let finalPaths = []; 
+        let obstacleMap = []; 
+        let concentricMap = []; 
+        
+        let rawImgData = null;
+        let imgWidth = 0;
+        let imgHeight = 0;
+        let diag = 0;
+        let vW = 0; 
+        let vH = 0; 
+
+        function updateUI() {
+            // Defaults
+            document.getElementById('group-spacingStart').classList.remove('hidden');
+            document.getElementById('group-spacingEnd').classList.remove('hidden');
+            document.getElementById('group-rayCount').classList.add('hidden');
+            document.getElementById('group-softness').classList.add('hidden');
+            
+            // Text Updates
+            document.getElementById('lbl-spacingStart').textContent = "Start Spacing (Center)";
+            document.getElementById('lbl-spacingEnd').textContent = "End Spacing (Edge)";
+
+            if(config.mode === 'radial') {
+                document.getElementById('group-spacingStart').classList.add('hidden');
+                document.getElementById('group-spacingEnd').classList.add('hidden');
+                document.getElementById('group-rayCount').classList.remove('hidden');
+                document.getElementById('group-softness').classList.remove('hidden');
+            } 
+            else if (config.mode === 'concentric') {
+                document.getElementById('group-spacingStart').classList.remove('hidden');
+                // UPDATE: Concentric now uses Start AND End spacing
+                document.getElementById('group-spacingEnd').classList.remove('hidden');
+                document.getElementById('lbl-spacingStart').textContent = "Center Spacing";
+                document.getElementById('lbl-spacingEnd').textContent = "Edge Spacing";
+                
+                document.getElementById('group-rayCount').classList.add('hidden');
+                document.getElementById('group-softness').classList.remove('hidden');
+            }
+        }
+        updateUI();
+
+        params.forEach(p => {
+            const slider = document.getElementById(p.id);
+            const number = document.getElementById('num-' + p.id);
+            slider.addEventListener('input', () => { number.value = slider.value; updateConfig(p.id, slider.value, p.type); });
+            number.addEventListener('input', () => { slider.value = number.value; updateConfig(p.id, number.value, p.type); });
+        });
+
+        modeSelect.addEventListener('change', (e) => {
+            config.mode = e.target.value;
+            updateUI();
+            if (isLoaded) requestAnimationFrame(render);
+        });
+
+        document.getElementById('showImage').addEventListener('change', (e) => {
+            config.showImage = e.target.checked;
+            if (isLoaded) requestAnimationFrame(render);
+        });
+
+        function updateConfig(key, value, type) {
+            if (type === 'int') config[key] = parseInt(value, 10) || 0;
+            else config[key] = parseFloat(value) || 0;
+            if (isLoaded) requestAnimationFrame(render);
+        }
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('fileName').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                sourceImage.onload = () => {
+                    canvas.width = sourceImage.width;
+                    canvas.height = sourceImage.height;
+                    imgWidth = sourceImage.width;
+                    imgHeight = sourceImage.height;
+                    const offC = document.createElement('canvas');
+                    offC.width = imgWidth; offC.height = imgHeight;
+                    const offCtx = offC.getContext('2d');
+                    offCtx.drawImage(sourceImage, 0, 0);
+                    rawImgData = offCtx.getImageData(0, 0, imgWidth, imgHeight).data;
+                    diag = Math.ceil(Math.sqrt(imgWidth**2 + imgHeight**2));
+                    isLoaded = true;
+                    render();
+                };
+                sourceImage.src = evt.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // --------------------------------------------------------
+        // MAP BUILDERS
+        // --------------------------------------------------------
+
+        function getVirtualDimensions() {
+            if (config.mode === 'radial') {
+                return { w: Math.ceil(diag / 2), h: 1440 }; 
+            } else {
+                return { w: diag, h: diag }; 
+            }
+        }
+
+        function buildObstacleMap() {
+            // Only rebuild the main map for Linear/Radial
+            if (config.mode === 'concentric') {
+                buildConcentricMap();
+                return;
+            }
+
+            const dims = getVirtualDimensions();
+            vW = dims.w;
+            vH = dims.h;
+            
+            obstacleMap = new Array(vW); 
+            const halfW = Math.floor(vW / 2);
+            const halfH = Math.floor(vH / 2);
+            const rad = config.angle * Math.PI / 180;
+            const cosA = Math.cos(rad);
+            const sinA = Math.sin(rad);
+            const centerX = imgWidth / 2;
+            const centerY = imgHeight / 2;
+
+            for (let i = 0; i < vW; i++) {
+                let segments = [];
+                let inSegment = false;
+                let startV = 0;
+                let rangeEnd = vH; 
+
+                for (let j = 0; j < rangeEnd; j++) {
+                    let px, py;
+                    if (config.mode === 'radial') {
+                        let radius = i; 
+                        let theta = (j / vH) * 2 * Math.PI; 
+                        px = Math.floor(centerX + radius * Math.cos(theta));
+                        py = Math.floor(centerY + radius * Math.sin(theta));
+                    } else {
+                        let u = i - halfW;
+                        let v = j - halfH; 
+                        let sx = u * cosA - v * sinA + centerX;
+                        let sy = u * sinA + v * cosA + centerY;
+                        px = Math.floor(sx);
+                        py = Math.floor(sy);
+                    }
+
+                    let isBlack = false;
+                    if (px >= 0 && px < imgWidth && py >= 0 && py < imgHeight) {
+                        const idx = (py * imgWidth + px) * 4;
+                        if ((rawImgData[idx] + rawImgData[idx+1] + rawImgData[idx+2])/3 < 128 && rawImgData[idx+3] > 100) {
+                            isBlack = true;
+                        }
+                    }
+
+                    let currentV = (config.mode === 'radial') ? j : (j - halfH);
+
+                    if (isBlack && !inSegment) {
+                        inSegment = true;
+                        startV = currentV;
+                    } else if (!isBlack && inSegment) {
+                        inSegment = false;
+                        let endV = currentV - 1;
+                        segments.push({ top: startV, bottom: endV, center: (startV + endV)/2 });
+                    }
+                }
+                if (inSegment) {
+                     let endV = (config.mode === 'radial') ? rangeEnd - 1 : (rangeEnd - 1 - halfH);
+                     segments.push({top: startV, bottom: endV, center: (startV + endV)/2});
+                }
+
+                // Merge Wrapped Segments (Radial Only)
+                if (config.mode === 'radial' && segments.length > 1) {
+                    let first = segments[0];
+                    let last = segments[segments.length - 1];
+                    if (first.top === 0 && last.bottom === vH - 1) {
+                        let unifiedCenter = (last.top + (first.bottom + vH)) / 2;
+                        if (unifiedCenter >= vH) unifiedCenter -= vH; 
+                        last.center = unifiedCenter;
+                        last.bottom = first.bottom; 
+                        segments.shift(); 
+                    }
+                }
+                obstacleMap[i] = segments;
+            }
+        }
+
+        // Dedicated Map for Concentric (Decoupled)
+        function buildConcentricMap() {
+            const angRes = 1440;
+            vW = angRes; 
+            vH = Math.ceil(diag / 2); // Radius limit
+            
+            concentricMap = new Array(angRes);
+            const centerX = imgWidth / 2;
+            const centerY = imgHeight / 2;
+            const rad = config.angle * Math.PI / 180; // Allow rotation of map
+
+            for(let i=0; i<angRes; i++) {
+                let segments = [];
+                let inSegment = false;
+                let startR = 0;
+                
+                let theta = (i / angRes) * 2 * Math.PI + rad;
+                let cosT = Math.cos(theta);
+                let sinT = Math.sin(theta);
+
+                for(let r=0; r < vH; r++) {
+                    let px = Math.floor(centerX + r * cosT);
+                    let py = Math.floor(centerY + r * sinT);
+                    
+                    let isBlack = false;
+                    if (px >= 0 && px < imgWidth && py >= 0 && py < imgHeight) {
+                        const idx = (py * imgWidth + px) * 4;
+                        if ((rawImgData[idx] + rawImgData[idx+1] + rawImgData[idx+2])/3 < 128 && rawImgData[idx+3] > 100) {
+                            isBlack = true;
+                        }
+                    }
+
+                    if (isBlack && !inSegment) {
+                        inSegment = true;
+                        startR = r;
+                    } else if (!isBlack && inSegment) {
+                        inSegment = false;
+                        let endR = r - 1;
+                        segments.push({ top: startR, bottom: endR, center: (startR + endR)/2 });
+                    }
+                }
+                if(inSegment) {
+                    segments.push({top: startR, bottom: vH-1, center: (startR + vH-1)/2});
+                }
+                concentricMap[i] = segments;
+            }
+        }
+
+        // --------------------------------------------------------
+        // PHYSICS SOLVERS
+        // --------------------------------------------------------
+
+        function calculateLinePhysics(baseV, size, startRadius) {
+            let lineV = new Float32Array(size);
+            
+            for (let i = 0; i < size; i++) {
+                if (config.mode === 'radial' && i < startRadius) {
+                    lineV[i] = baseV;
+                    continue; 
+                }
+
+                let totalDisplacement = 0;
+                let scanStart = Math.max(0, i - config.overscan);
+                let scanEnd = Math.min(size - 1, i + config.overscan);
+                
+                let centerFade = 1.0;
+                if (config.mode === 'radial') centerFade = Math.min(1, (i - startRadius) / 50.0);
+
+                for(let si = scanStart; si <= scanEnd; si++) {
+                    if (config.mode === 'radial' && si < startRadius) continue;
+                    let segments = obstacleMap[si] || [];
+                    let maxForce = 0;
+                    
+                    for(let s of segments) {
+                        let dist = 0;
+                        let dir = 0;
+
+                        if (config.mode === 'radial') {
+                            let diff = s.center - baseV;
+                            while (diff <= -vH/2) diff += vH;
+                            while (diff > vH/2) diff -= vH;
+                            
+                            let halfWid = (s.bottom - s.top) / 2;
+                            if (halfWid < 0) halfWid += vH/2; 
+                            dist = Math.max(0, Math.abs(diff) - halfWid);
+                            dir = (diff > 0) ? -1 : 1; 
+                        } else {
+                            dist = Math.abs(baseV - s.center);
+                            dir = (baseV < s.center) ? -1 : 1;
+                        }
+
+                        let scaledStrength = config.strength;
+                        if (config.mode === 'radial') {
+                            let r = Math.max(1, i);
+                            scaledStrength = (config.strength * 250) / r; 
+                        }
+
+                        let force = 0;
+                        if (config.mode === 'radial' || (config.mode === 'linear' && config.softness > 0)) {
+                            force = scaledStrength * Math.exp(-dist / config.decay);
+                            if (config.softness > 0.1) {
+                                let barrierStart = config.margin + config.softness;
+                                if (dist < barrierStart) {
+                                    let t = (barrierStart - dist) / config.softness; 
+                                    force += scaledStrength * (t * t * 2.0); 
+                                }
+                            }
+                        } else {
+                            force = scaledStrength * Math.exp(-dist / config.decay);
+                        }
+
+                        let signedForce = force * dir;
+                        if (Math.abs(signedForce) > Math.abs(maxForce)) maxForce = signedForce;
+                    }
+                    totalDisplacement += maxForce;
+                }
+                
+                totalDisplacement *= centerFade;
+                totalDisplacement /= (config.overscan * 1.5 + 1);
+                let forcedV = baseV + totalDisplacement;
+                
+                if (config.mode === 'radial') {
+                    while(forcedV < 0) forcedV += vH;
+                    while(forcedV >= vH) forcedV -= vH;
+                } else if (config.mode === 'linear') {
+                    for(let si = scanStart; si <= scanEnd; si++) {
+                        let segments = obstacleMap[si] || [];
+                        for(let s of segments) {
+                             let top = s.top - config.margin;
+                             let bottom = s.bottom + config.margin;
+                             if (forcedV > top && forcedV < bottom) {
+                                 if (baseV < s.center) forcedV = Math.min(forcedV, top);
+                                 else forcedV = Math.max(forcedV, bottom);
+                             }
+                        }
+                    }
+                }
+                lineV[i] = forcedV;
+            }
+            return lineV;
+        }
+
+        // 2. Concentric Physics
+        function calculateConcentricPhysics(baseRadius, size) {
+            let lineR = new Float32Array(size); // size = 1440 angles
+            
+            for (let i = 0; i < size; i++) {
+                let totalDisplacement = 0;
+                let scanStart = i - config.overscan;
+                let scanEnd = i + config.overscan;
+                
+                let count = 0;
+
+                for(let si = scanStart; si <= scanEnd; si++) {
+                    let mapIdx = (si + size) % size;
+                    let segments = concentricMap[mapIdx] || [];
+                    let maxForce = 0;
+
+                    for(let s of segments) {
+                        let dist = Math.abs(baseRadius - s.center);
+                        let halfWid = (s.bottom - s.top)/2;
+                        let edgeDist = Math.max(0, dist - halfWid);
+
+                        let dir = (baseRadius < s.center) ? -1 : 1; 
+
+                        let force = config.strength * Math.exp(-edgeDist / config.decay);
+
+                        if (config.softness > 0.1) {
+                            let barrierStart = config.margin + config.softness;
+                            if (edgeDist < barrierStart) {
+                                let t = (barrierStart - edgeDist) / config.softness; 
+                                force += config.strength * (t * t * 2.0);
+                            }
+                        }
+                        
+                        let signedForce = force * dir;
+                        if (Math.abs(signedForce) > Math.abs(maxForce)) maxForce = signedForce;
+                    }
+                    totalDisplacement += maxForce;
+                    count++;
+                }
+                
+                totalDisplacement /= count;
+                lineR[i] = Math.max(1, baseRadius + totalDisplacement);
+            }
+            return lineR;
+        }
+
+        function render() {
+            if (!isLoaded) return;
+            statusText.textContent = "Processing...";
+            finalPaths = [];
+            buildObstacleMap(); 
+
+            const resolution = 4;
+
+            // --- CONCENTRIC RENDERER ---
+            if (config.mode === 'concentric') {
+                const angRes = 1440;
+                let linesData = [];
+                // Generate Rings with Variable Spacing
+                let maxR = Math.ceil(diag/2);
+                let currentR = config.spacingStart; // Start at first ring
+                
+                while(currentR < maxR) {
+                    linesData.push({ baseR: currentR });
+                    // Calculate variable spacing step
+                    let t = currentR / maxR;
+                    t = Math.max(0, Math.min(1, t));
+                    let currentStep = config.spacingStart + (config.spacingEnd - config.spacingStart) * t;
+                    currentR += currentStep;
+                }
+
+                let lines = linesData.map(ld => calculateConcentricPhysics(ld.baseR, angRes));
+
+                if (config.smoothPasses > 0) {
+                    lines.forEach((lineV, idx) => { lines[idx] = gaussianSmoothPeriodic(lineV, angRes, 4); });
+                }
+
+                // Solver
+                let iterations = 20;
+                for(let iter=0; iter<iterations; iter++) {
+                    for(let k=0; k<lines.length-1; k++) {
+                        let curr = lines[k];
+                        let next = lines[k+1];
+                        
+                        // Variable Target Gap
+                        let avgR = (linesData[k].baseR + linesData[k+1].baseR) / 2;
+                        let t = avgR / maxR;
+                        let currentStep = config.spacingStart + (config.spacingEnd - config.spacingStart) * t;
+                        let targetGap = currentStep * 0.2;
+                        
+                        for(let i=0; i<angRes; i++) {
+                            let gap = next[i] - curr[i];
+                            if (gap < targetGap) {
+                                let push = (targetGap - gap) * 0.5;
+                                curr[i] -= push;
+                                next[i] += push;
+                            }
+                        }
+                    }
+                    lines.forEach((lineV, idx) => { lines[idx] = gaussianSmoothPeriodic(lineV, angRes, 2); });
+                }
+
+                const centerX = imgWidth / 2;
+                const centerY = imgHeight / 2;
+                
+                lines.forEach((lineR, idx) => {
+                    if (config.smoothPasses > 0) lineR = gaussianSmoothPeriodic(lineR, angRes, config.smoothPasses);
+                    
+                    let path = [];
+                    let rawPoints = [];
+                    for(let i=0; i<angRes; i+=resolution) {
+                        let r = lineR[i];
+                        let theta = (i / angRes) * 2 * Math.PI + (config.angle * Math.PI / 180);
+                        
+                        let blocked = false;
+                        let segments = concentricMap[i] || [];
+                        for(let s of segments) {
+                            if (r > s.top + 3 && r < s.bottom - 3) blocked = true;
+                        }
+
+                        if(!blocked) {
+                            let px = centerX + r * Math.cos(theta);
+                            let py = centerY + r * Math.sin(theta);
+                            if (px > -50 && px < imgWidth + 50 && py > -50 && py < imgHeight + 50) {
+                                rawPoints.push({x: px, y: py, gap: false});
+                            } else {
+                                rawPoints.push({gap: true});
+                            }
+                        } else {
+                            rawPoints.push({gap: true});
+                        }
+                    }
+                    
+                    let currentPath = [];
+                    for(let pt of rawPoints) {
+                        if(pt.gap) {
+                            if(currentPath.length > 0) finalPaths.push(currentPath);
+                            currentPath = [];
+                        } else {
+                            currentPath.push(pt);
+                        }
+                    }
+                    let isClosed = !rawPoints.some(p => p.gap);
+                    if (isClosed && currentPath.length > 2) {
+                        currentPath.push(currentPath[0]);
+                        finalPaths.push(currentPath);
+                    } else if (currentPath.length > 0) {
+                        finalPaths.push(currentPath);
+                    }
+                });
+
+            } 
+            // --- LINEAR & RADIAL RENDERER ---
+            else {
+                const size = vW;
+                let linesData = [];
+                
+                if (config.mode === 'linear') {
+                    let halfH = vH / 2;
+                    let currentDist = config.spacingStart / 2;
+                    while(currentDist < halfH) {
+                        linesData.push({ v: currentDist, startR: 0 });
+                        linesData.push({ v: -currentDist, startR: 0 });
+                        let t = Math.min(1, currentDist / (halfH * 0.9));
+                        let step = config.spacingStart + (config.spacingEnd - config.spacingStart) * t;
+                        currentDist += step;
+                    }
+                    linesData.sort((a, b) => a.v - b.v);
+                } else {
+                    let count = Math.max(12, Math.round(config.rayCount / 4) * 4);
+                    let step = vH / count;
+                    let offset = step / 2; 
+                    for(let i=0; i<count; i++) {
+                        let val = offset + i * step;
+                        let startR = 0;
+                        for(let r=0; r<size; r++) {
+                            let segs = obstacleMap[r] || [];
+                            let inside = false;
+                            for(let s of segs) {
+                                let diff = s.center - val;
+                                while(diff <= -vH/2) diff += vH;
+                                while(diff > vH/2) diff -= vH;
+                                let dist = Math.abs(diff);
+                                if(dist < (s.bottom - s.top)/2 + 2) inside = true; 
+                            }
+                            if(!inside) { startR = r; break; }
+                        }
+                        startR += 5; 
+                        linesData.push({ v: val, startR: startR });
+                    }
+                }
+
+                let lines = linesData.map(ld => calculateLinePhysics(ld.v, size, ld.startR));
+                
+                if (config.smoothPasses > 0) {
+                    lines.forEach((lineV, idx) => { lines[idx] = gaussianSmooth(lineV, size, 4); });
+                }
+
+                let iterations = 20; 
+                for(let iter=0; iter<iterations; iter++) {
+                    for(let k=0; k<lines.length-1; k++) {
+                        solvePair(lines[k], lines[k+1], linesData[k], linesData[k+1], false);
+                    }
+                    if (config.mode === 'radial' && lines.length > 1) {
+                        solvePairWrap(lines[lines.length-1], lines[0]);
+                    }
+                    lines.forEach((lineV, idx) => { lines[idx] = gaussianSmooth(lineV, size, 2); });
+                }
+                
+                const rad = config.angle * Math.PI / 180;
+                lines.forEach((lineV, idx) => {
+                    if (config.smoothPasses > 0) lineV = gaussianSmooth(lineV, size, config.smoothPasses);
+                    let path = [];
+                    let startDraw = (config.mode === 'radial') ? linesData[idx].startR : 0;
+                    for (let i = startDraw; i < size; i += resolution) {
+                        let u, v;
+                        if (config.mode === 'linear') u = i - Math.floor(size/2); 
+                        else u = i; 
+                        v = lineV[i];
+                        let segments = obstacleMap[i] || [];
+                        let blocked = false;
+                        for(let s of segments) {
+                            let checkV = v;
+                            if(config.mode === 'radial') {
+                                while(checkV < 0) checkV += vH;
+                                while(checkV >= vH) checkV -= vH;
+                                let d = Math.abs(checkV - s.center);
+                                d = Math.min(d, vH - d);
+                                if (d < 5) blocked = true; 
+                            } else {
+                                if (v > s.top + 3 && v < s.bottom - 3) blocked = true;
+                            }
+                        }
+                        if (!blocked) {
+                            let pt = virtualToScreen(u, v, rad);
+                            if (pt.x > -50 && pt.x < imgWidth + 50 && pt.y > -50 && pt.y < imgHeight + 50) path.push(pt);
+                            else path.push(null);
+                        } else {
+                            path.push(null);
+                        }
+                    }
+                    let cleanPath = [];
+                    for(let pt of path) {
+                        if(pt === null) {
+                             if(cleanPath.length > 0) finalPaths.push(cleanPath);
+                             cleanPath = [];
+                        } else {
+                            cleanPath.push(pt);
+                        }
+                    }
+                    if(cleanPath.length>0) finalPaths.push(cleanPath);
+                });
+            }
+
+            drawCanvas();
+            statusText.textContent = "Complete";
+        }
+
+        // Shared Solver
+        function solvePair(curr, next, dataCurr, dataNext, isWrap) {
+            let size = curr.length;
+            let targetGap = 0;
+            if (config.mode === 'linear') {
+                let halfH = vH/2;
+                let avg = (dataCurr.v + dataNext.v)/2;
+                let t = Math.min(1, Math.abs(avg) / (halfH * 0.9));
+                let s = config.spacingStart + (config.spacingEnd - config.spacingStart) * t;
+                targetGap = s * 0.2;
+            } else {
+                let count = Math.max(12, Math.round(config.rayCount / 4) * 4);
+                targetGap = (vH / count) * 0.2;
+            }
+            for(let i=0; i<size; i++) {
+                let gap = next[i] - curr[i];
+                if (gap < targetGap) {
+                    let push = (targetGap - gap) * 0.5;
+                    curr[i] -= push;
+                    next[i] += push;
+                }
+            }
+        }
+
+        function solvePairWrap(curr, next) {
+            let size = curr.length;
+            let count = Math.max(12, Math.round(config.rayCount / 4) * 4);
+            let targetGap = (vH / count) * 0.2;
+            for(let i=0; i<size; i++) {
+                let gap = (next[i] + vH) - curr[i];
+                if (gap < targetGap) {
+                    let push = (targetGap - gap) * 0.5;
+                    curr[i] -= push;
+                    next[i] += push; 
+                }
+            }
+        }
+
+        function virtualToScreen(u, v, angleRad) {
+            const center = { x: imgWidth/2, y: imgHeight/2 };
+            if (config.mode === 'radial') {
+                let radius = u;
+                let angRes = 1440;
+                let theta = (v / angRes) * 2 * Math.PI + angleRad; 
+                return {
+                    x: center.x + radius * Math.cos(theta),
+                    y: center.y + radius * Math.sin(theta)
+                };
+            } else {
+                const dx = u * Math.cos(angleRad) - v * Math.sin(angleRad);
+                const dy = u * Math.sin(angleRad) + v * Math.cos(angleRad);
+                return { x: center.x + dx, y: center.y + dy };
+            }
+        }
+
+        function gaussianSmooth(arr, w, passes) {
+            if (passes < 1) return arr;
+            let temp = new Float32Array(arr);
+            let result = new Float32Array(arr);
+            for(let p=0; p<passes; p++) {
+                for(let i=0; i<w; i++) temp[i] = result[i];
+                result[0] = (temp[0]*2 + temp[1] + temp[2])/4;
+                result[1] = (temp[0] + temp[1]*2 + temp[2] + temp[3])/5;
+                for(let i=2; i<w-2; i++) {
+                    result[i] = (temp[i-2] + temp[i-1] + temp[i] + temp[i+1] + temp[i+2]) / 5.0;
+                }
+                result[w-2] = (temp[w-4] + temp[w-3] + temp[w-2]*2 + temp[w-1])/5;
+                result[w-1] = (temp[w-3] + temp[w-2] + temp[w-1]*2)/4;
+            }
+            return result;
+        }
+
+        function gaussianSmoothPeriodic(arr, w, passes) {
+            if (passes < 1) return arr;
+            let temp = new Float32Array(arr);
+            let result = new Float32Array(arr);
+            for(let p=0; p<passes; p++) {
+                for(let i=0; i<w; i++) temp[i] = result[i];
+                for(let i=0; i<w; i++) {
+                    let i0 = (i - 2 + w) % w;
+                    let i1 = (i - 1 + w) % w;
+                    let i2 = i;
+                    let i3 = (i + 1) % w;
+                    let i4 = (i + 2) % w;
+                    result[i] = (temp[i0] + temp[i1] + temp[i2] + temp[i3] + temp[i4]) / 5.0;
+                }
+            }
+            return result;
+        }
+
+        function drawCanvas() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (config.showImage) {
+                ctx.save();
+                ctx.globalAlpha = 0.4;
+                ctx.drawImage(sourceImage, 0, 0);
+                ctx.restore();
+            }
+
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = config.thickness;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            finalPaths.forEach(path => {
+                if(path.length < 2) return;
+                ctx.beginPath();
+                ctx.moveTo(path[0].x, path[0].y);
+                for (let i = 1; i < path.length - 2; i++) {
+                    let xc = (path[i].x + path[i + 1].x) / 2;
+                    let yc = (path[i].y + path[i + 1].y) / 2;
+                    ctx.quadraticCurveTo(path[i].x, path[i].y, xc, yc);
+                }
+                if (path.length > 2) {
+                    ctx.quadraticCurveTo(
+                        path[path.length-2].x, 
+                        path[path.length-2].y, 
+                        path[path.length-1].x, 
+                        path[path.length-1].y
+                    );
+                }
+                ctx.stroke();
+            });
+        }
+
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            if (!isLoaded) return;
+            let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvas.width} ${canvas.height}" style="background:black">`;
+            finalPaths.forEach(path => {
+                if(path.length < 2) return;
+                let d = `M ${path[0].x.toFixed(1)} ${path[0].y.toFixed(1)}`;
+                for (let i = 1; i < path.length - 2; i++) {
+                    let xc = (path[i].x + path[i + 1].x) / 2;
+                    let yc = (path[i].y + path[i + 1].y) / 2;
+                    d += ` Q ${path[i].x.toFixed(1)} ${path[i].y.toFixed(1)} ${xc.toFixed(1)} ${yc.toFixed(1)}`;
+                }
+                if (path.length > 2) {
+                     d += ` Q ${path[path.length-2].x.toFixed(1)} ${path[path.length-2].y.toFixed(1)} ${path[path.length-1].x.toFixed(1)} ${path[path.length-1].y.toFixed(1)}`;
+                }
+                svg += `<path d="${d}" fill="none" stroke="white" stroke-width="${config.thickness}" stroke-linejoin="round" stroke-linecap="round"/>`;
+            });
+            svg += `</svg>`;
+            
+            const blob = new Blob([svg], {type: 'image/svg+xml'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'multimode_contour.svg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        });
+    </script>
+</body>
+</html>
+
